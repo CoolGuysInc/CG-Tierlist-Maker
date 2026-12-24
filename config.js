@@ -8,7 +8,7 @@ window.TIERLIST_CONFIG = {
     { id: "cobo",   name: "Cobo",   image: "images/cobo.jpg",   color: "#3f8fd2" },
     { id: "taylor", name: "Taylor", image: "images/taylor.jpg", color: "#c95f9b" },
     { id: "zilla",  name: "Zilla",  image: "images/zilla.jpg",  color: "#3f9b62" },
-    { id: "zyme",   name: "Zyme",   image: "images/zyme.png",   color: "#8467cf" },
+    { id: "zyme",   name: "Zyme",   image: "images/zyme.jpg",   color: "#8467cf" },
     { id: "hammy",  name: "Hammy",  image: "images/hammy.jpg",  color: "#cf7a35" },
     { id: "lega",   name: "Lega",   image: "images/lega.jpg",   color: "#c94f4f" }
   ],
