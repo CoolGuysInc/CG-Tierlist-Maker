@@ -17,16 +17,22 @@
     </div>
   </header>
 
+  <div class="modes" role="group" aria-label="List type">
+    <button id="mode-tiers">Tiers</button>
+    <button id="mode-ranking">Ranking</button>
+  </div>
+
+  <div id="ranking" class="zone" data-zone="ranking"></div>
   <div id="tiers"></div>
   <button id="add">+ Add tier</button>
 
-  <section aria-labelledby="pool-heading">
+  <section id="unranked" aria-labelledby="pool-heading">
     <h2 id="pool-heading">Unranked</h2>
     <div id="pool" class="zone" data-zone="pool"></div>
   </section>
 
   <footer>
-    <p>Drag someone into a tier, or tap them and then tap a tier. Click the title or a tier name to rename it.</p>
+    <p id="help"></p>
     <div class="actions">
       <button id="clear">Unrank everyone</button>
       <button id="reset">Reset tiers</button>

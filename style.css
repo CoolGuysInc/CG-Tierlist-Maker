@@ -50,12 +50,29 @@ button.primary { background: var(--accent); color: #1c1c14; }
 .marker { width: 4px; height: var(--tile-h); margin: 0 -5px; border-radius: 2px; background: var(--accent); }
 .is-dragging, .is-dragging * { cursor: grabbing !important; }
 
+[hidden] { display: none !important; }
+.modes { display: inline-flex; gap: 4px; margin-bottom: 16px; padding: 4px; border-radius: 12px; background: var(--row); }
+.modes button { background: none; color: var(--muted); }
+.modes button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+
+#ranking { flex-direction: column; flex-wrap: nowrap; max-width: 640px; background: var(--row); border-radius: 12px; }
+#ranking .tile, .ghost.ranked { display: grid; grid-template-columns: 64px var(--thumb) minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; height: var(--thumb); background: var(--raised); text-align: left; }
+.ranked { --thumb: 80px; }
+.ranked .position { font-size: 1.8rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.ranked:first-child .position { color: var(--accent); }
+.ranked .thumb { position: relative; width: var(--thumb); height: var(--thumb); }
+.ranked .thumb .initial { inset: 0; }
+.ranked .thumb img { height: 100%; }
+.ranked .name { position: static; padding: 0; background: none; font-size: 1.3rem; line-height: 1.2; }
+#ranking .marker { width: 100%; height: 4px; margin: -5px 0; flex: none; }
+
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 8px; background: var(--text); color: #17212b; font-weight: 700; visibility: hidden; }
 #toast.show { visibility: visible; }
 
 @media (max-width: 640px) {
   :root { --tile: 64px; }
   main { padding-top: 20px; }
+  .ranked { --thumb: 64px; }
   .tier { grid-template-columns: 76px minmax(0, 1fr) auto; }
   .label { padding: 4px; }
   .label.long { font-size: .85rem; }

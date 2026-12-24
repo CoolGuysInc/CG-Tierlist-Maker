@@ -10,12 +10,17 @@
   };
 
   // ---------- State ----------
-  // { title, tiers: [{ name, color, items: [personId] }], pool: [personId] }
+  // { title, mode: "tiers" | "ranking",
+  //   tiers: [{ name, color, items: [personId] }], pool: [personId],
+  //   ranking: [personId] in order, or null until ranking mode is first opened }
   // Accepts saved or shared data, and guarantees everyone appears exactly once.
   function normalise(data) {
-    const seen = new Set();
-    const take = list => (Array.isArray(list) ? list : []).filter(id =>
-      people.has(id) && !seen.has(id) && seen.add(id));
+    const taker = () => {
+      const seen = new Set();
+      return list => (Array.isArray(list) ? list : []).filter(id =>
+        people.has(id) && !seen.has(id) && seen.add(id));
+    };
+    const take = taker(), rank = taker();
     const tiers = (Array.isArray(data?.tiers) ? data.tiers : config.tiers).slice(0, 30).map(t => ({
       name: String(t?.name ?? "").slice(0, 40),
       color: /^#[0-9a-f]{6}$/i.test(t?.color) ? t.color : "#cccccc",
@@ -23,7 +28,9 @@
     }));
     const pool = take(data?.pool);
     pool.push(...take([...people.keys()]));
-    return { title: String(data?.title ?? config.title).slice(0, 80), tiers, pool };
+    const ranking = Array.isArray(data?.ranking) ? [...rank(data.ranking), ...rank([...people.keys()])] : null;
+    const mode = data?.mode === "ranking" && ranking ? "ranking" : "tiers";
+    return { title: String(data?.title ?? config.title).slice(0, 80), mode, tiers, pool, ranking };
   }
 
   function encode(data) {
@@ -52,8 +59,10 @@
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   }
 
-  const listFor = zone => zone === "pool" ? state.pool : state.tiers[zone].items;
+  const isRanking = () => state.mode === "ranking";
+  const listFor = zone => zone === "ranking" ? state.ranking : zone === "pool" ? state.pool : state.tiers[zone].items;
   const zoneOf = id => {
+    if (isRanking()) return "ranking";
     const i = state.tiers.findIndex(t => t.items.includes(id));
     return i < 0 ? "pool" : i;
   };
@@ -109,6 +118,17 @@
     return node;
   }
 
+  function rankRow(id, i) {
+    const node = tile(id);
+    node.classList.add("ranked");
+    const name = node.querySelector(".name");
+    const thumb = el("span", { className: "thumb" }, ...[...node.children].filter(c => c !== name));
+    thumb.style.background = people.get(id).color;
+    node.style.background = "";
+    node.replaceChildren(el("span", { className: "position", textContent: i + 1 }), thumb, name);
+    return node;
+  }
+
   function tierRow(tier, i) {
     const name = el("span", { className: "editable", textContent: tier.name, spellcheck: false });
     name.setAttribute("role", "textbox");
@@ -151,6 +171,16 @@
 
   function render() {
     $("title").textContent = state.title;
+    const ranking = isRanking();
+    $("mode-tiers").setAttribute("aria-pressed", !ranking);
+    $("mode-ranking").setAttribute("aria-pressed", ranking);
+    $("ranking").hidden = !ranking;
+    for (const id of ["tiers", "add", "unranked", "clear"]) $(id).hidden = ranking;
+    $("reset").textContent = ranking ? "Reset order" : "Reset tiers";
+    $("help").textContent = ranking
+      ? "Drag people up or down, or tap someone and then tap the place they should go. Click the title to rename it."
+      : "Drag someone into a tier, or tap them and then tap a tier. Click the title or a tier name to rename it.";
+    $("ranking").replaceChildren(...(ranking ? state.ranking.map(rankRow) : []));
     $("tiers").replaceChildren(...state.tiers.map(tierRow));
     $("pool").replaceChildren(...state.pool.map(tile));
     $("add").disabled = state.tiers.length >= 30;
@@ -168,6 +198,7 @@
     const before = [...box.querySelectorAll(".tile")].find(t => {
       if (t.dataset.id === drag.id) return false;
       const r = t.getBoundingClientRect();
+      if (isRanking()) return y < r.top + r.height / 2;
       return y < r.top || (y <= r.bottom + 6 && x < r.left + r.width / 2);
     });
     return { box, before };
@@ -217,6 +248,7 @@
       if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6) return;
       drag.ghost = drag.node.cloneNode(true);
       drag.ghost.classList.add("ghost");
+      drag.ghost.style.width = `${drag.node.offsetWidth}px`;
       drag.marker = el("div", { className: "marker" });
       drag.node.classList.add("dragging");
       document.body.classList.add("is-dragging");
@@ -250,7 +282,13 @@
     } else if (zone && selected !== null) {
       const id = selected;
       selected = null;
-      place(id, zone.dataset.zone, node?.dataset.id);
+      if (isRanking()) {
+        // Take the tapped person's place, whichever direction that is.
+        const to = node ? state.ranking.indexOf(node.dataset.id) : state.ranking.length;
+        state.ranking.splice(state.ranking.indexOf(id), 1);
+        state.ranking.splice(to, 0, id);
+        commit();
+      } else place(id, zone.dataset.zone, node?.dataset.id);
       focusTile(id);
     }
   });
@@ -258,6 +296,7 @@
   const focusTile = id => document.querySelector(`.tile[data-id="${id}"]`)?.focus({ preventScroll: true });
 
   // With someone focused: up/down changes tier, left/right changes order.
+  // In a ranking, every arrow changes order.
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if (drag) { suppressClick = true; endDrag(); }
@@ -268,7 +307,7 @@
     if (!id || !e.key.startsWith("Arrow")) return;
     e.preventDefault();
     const zone = zoneOf(id);
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    if (!isRanking() && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       const zones = [...state.tiers.keys(), "pool"];
       const next = zones[zones.indexOf(zone) + (e.key === "ArrowUp" ? -1 : 1)];
       if (next === undefined) return;
@@ -276,7 +315,7 @@
     } else {
       const list = listFor(zone);
       const i = list.indexOf(id);
-      const j = i + (e.key === "ArrowLeft" ? -1 : 1);
+      const j = i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1);
       if (j < 0 || j >= list.length) return;
       [list[i], list[j]] = [list[j], list[i]];
       commit();
@@ -293,6 +332,16 @@
     toastTimer = setTimeout(() => $("toast").classList.remove("show"), 4000);
   }
 
+  function setMode(mode) {
+    // A first ranking starts from the tiers, best to worst.
+    if (mode === "ranking") state.ranking ??= [...state.tiers.flatMap(t => t.items), ...state.pool];
+    state.mode = mode;
+    selected = null;
+    commit();
+  }
+  $("mode-tiers").onclick = () => setMode("tiers");
+  $("mode-ranking").onclick = () => setMode("ranking");
+
   $("add").onclick = () => {
     const colors = ["#c9a2f2", "#f5a3cf", "#8fded0", "#c5ced6"];
     state.tiers.push({ name: "New", color: colors[state.tiers.length % colors.length], items: [] });
@@ -307,8 +356,13 @@
     commit();
   };
   $("reset").onclick = () => {
-    if (!confirm("Reset the title and tiers, and unrank everyone?")) return;
-    state = normalise(null);
+    if (isRanking()) {
+      if (!confirm("Put the ranking back to its starting order?")) return;
+      state.ranking = [...people.keys()];
+    } else {
+      if (!confirm("Reset the title and tiers, and unrank everyone?")) return;
+      state = { ...normalise(null), ranking: state.ranking };
+    }
     selected = null;
     commit();
   };
@@ -360,11 +414,70 @@
     return lines;
   }
 
+  const FONT = 'ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif';
+
+  // Centre-crops the picture to a square, or draws the initial if there is none.
+  function drawPerson(ctx, p, img, x, y, size) {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(x, y, size, size);
+    if (img) {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, x, y, size, size);
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff";
+      ctx.font = `800 ${size * .4}px ${FONT}`;
+      ctx.fillText(p.name[0], x + size / 2, y + size / 2);
+    }
+  }
+
   async function draw() {
-    const T = 140, TH = T + 30, GAP = 8, LABEL = 180, PAD = 32, W = 1200;
-    const FONT = 'ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif';
     const images = new Map(await Promise.all([...people.values()].map(async p =>
       [p.id, p.image ? await loadImage(p.image) : null])));
+    return isRanking() ? drawRanking(images) : drawTiers(images);
+  }
+
+  function drawRanking(images) {
+    const ROW = 120, GAP = 8, PAD = 32, W = 800;
+    const canvas = el("canvas");
+    const ctx = canvas.getContext("2d");
+    const titleFont = `800 52px ${FONT}`;
+    ctx.font = titleFont;
+    const title = state.title ? wrap(ctx, state.title, W - PAD * 2) : [];
+    const top = PAD + (title.length ? title.length * 60 + 20 : 0);
+    canvas.width = W;
+    canvas.height = top + state.ranking.length * (ROW + GAP) - GAP + PAD;
+
+    ctx.fillStyle = "#17212b";
+    ctx.fillRect(0, 0, W, canvas.height);
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f3f6f8";
+    ctx.font = titleFont;
+    title.forEach((line, i) => ctx.fillText(line, PAD, PAD + i * 60 + 30));
+    state.ranking.forEach((id, i) => {
+      const p = people.get(id), y = top + i * (ROW + GAP);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(PAD, y, W - PAD * 2, ROW, 10);
+      ctx.clip();
+      ctx.fillStyle = "#30414f";
+      ctx.fillRect(PAD, y, W - PAD * 2, ROW);
+      drawPerson(ctx, p, images.get(id), PAD + 100, y, ROW);
+      ctx.textAlign = "center";
+      ctx.fillStyle = i === 0 ? "#ffe07a" : "#f3f6f8";
+      ctx.font = `800 48px ${FONT}`;
+      ctx.fillText(i + 1, PAD + 50, y + ROW / 2 + 2);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#f3f6f8";
+      ctx.font = `700 36px ${FONT}`;
+      ctx.fillText(p.name, PAD + 100 + ROW + 24, y + ROW / 2 + 2);
+      ctx.restore();
+    });
+    return canvas;
+  }
+
+  function drawTiers(images) {
+    const T = 140, TH = T + 30, GAP = 8, LABEL = 180, PAD = 32, W = 1200;
     const perRow = Math.floor((W - PAD * 2 - LABEL - GAP) / (T + GAP));
     const canvas = el("canvas");
     const ctx = canvas.getContext("2d");
@@ -409,16 +522,8 @@
         ctx.beginPath();
         ctx.roundRect(x, ty, T, TH, 10);
         ctx.clip();
-        ctx.fillStyle = p.color;
-        ctx.fillRect(x, ty, T, TH);
-        if (img) {
-          const s = Math.min(img.naturalWidth, img.naturalHeight);
-          ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, x, ty, T, T);
-        } else {
-          ctx.fillStyle = "#fff";
-          ctx.font = `800 56px ${FONT}`;
-          ctx.fillText(p.name[0], x + T / 2, ty + T / 2);
-        }
+        drawPerson(ctx, p, img, x, ty, T);
+        ctx.textAlign = "center";
         ctx.fillStyle = "#0c1218";
         ctx.fillRect(x, ty + T, T, 30);
         ctx.fillStyle = "#fff";
