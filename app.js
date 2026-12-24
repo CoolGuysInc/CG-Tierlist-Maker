@@ -317,19 +317,23 @@
     try { await navigator.clipboard.writeText(url); toast("Link copied. It opens this exact list."); }
     catch { prompt("Copy this link:", url); }
   };
-  $("download").onclick = async () => {
+  $("copy-image").onclick = async () => {
+    if (!navigator.clipboard?.write || !window.ClipboardItem) {
+      toast("This browser can't copy images. Try updating it or using another one.");
+      return;
+    }
     try {
-      const canvas = await draw();
-      const blob = await new Promise((ok, fail) => canvas.toBlob(b => b ? ok(b) : fail(new Error("empty image"))));
-      const url = URL.createObjectURL(blob);
-      const slug = state.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tier-list";
-      el("a", { href: url, download: `${slug}.png` }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      // Safari only allows this if the clipboard is written to straight away,
+      // so hand it the unfinished image instead of waiting for it first.
+      const blob = draw().then(canvas => new Promise((ok, fail) =>
+        canvas.toBlob(b => b ? ok(b) : fail(new Error("empty image")), "image/png")));
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      toast("Image copied. Paste it anywhere.");
     } catch {
       // Browsers block exporting pictures when the page is opened straight from disk.
       toast(location.protocol === "file:"
-        ? "Image download only works on the website, not from a local file."
-        : "Couldn't make the image. Try again.");
+        ? "Copying the image only works on the website, not from a local file."
+        : "Couldn't copy the image. Try again.");
     }
   };
 

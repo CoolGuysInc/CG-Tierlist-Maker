@@ -4,7 +4,7 @@ A tier list maker for Cobo, Taylor, Zilla, Zyme, Hammy and Lega. Plain HTML, CSS
 
 - **Rank:** drag someone into a tier, or tap them and then tap a tier. With a keyboard, focus someone and use the arrow keys.
 - **Customise:** click the title or a tier name to rename it. Use the buttons on each tier to recolour, move or delete it.
-- **Share:** copy a link to the exact list, or download it as an image.
+- **Share:** copy a link to the exact list, or copy it as an image to paste anywhere.
 
 Lists are saved in your browser.
 
