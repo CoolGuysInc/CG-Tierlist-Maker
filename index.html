@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CG Tier List</title>
+<meta name="description" content="Rank Cobo, Taylor, Zilla, Zyme, Hammy and Lega.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title" class="editable" role="textbox" aria-label="Tier list title" spellcheck="false"></h1>
+    <div class="actions">
+      <button id="share">Copy link</button>
+      <button id="download" class="primary">Download image</button>
+    </div>
+  </header>
+
+  <div id="tiers"></div>
+  <button id="add">+ Add tier</button>
+
+  <section aria-labelledby="pool-heading">
+    <h2 id="pool-heading">Unranked</h2>
+    <div id="pool" class="zone" data-zone="pool"></div>
+  </section>
+
+  <footer>
+    <p>Drag someone into a tier, or tap them and then tap a tier. Click the title or a tier name to rename it.</p>
+    <div class="actions">
+      <button id="clear">Unrank everyone</button>
+      <button id="reset">Reset tiers</button>
+    </div>
+  </footer>
+</main>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
